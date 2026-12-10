@@ -278,23 +278,11 @@ async def process_linkedin_invitations(num_to_process: int, record_eval_cases: b
         # Create a new page
         page = await context.new_page()
 
-        async def goto_with_retries(url: str, attempts: int = 3, timeout_ms: int = 90000):
-            last_error = None
-            for attempt in range(1, attempts + 1):
-                try:
-                    await page.goto(url, wait_until="domcontentloaded", timeout=timeout_ms)
-                    return
-                except (PlaywrightTimeoutError, PlaywrightError) as error:
-                    last_error = error
-                    logger.warning("Error loading %s (attempt %d/%d): %s", url, attempt, attempts, str(error))
-                    await asyncio.sleep(2 * attempt)
-            raise last_error
-
         # Check if the user is logged in
-        await goto_with_retries("https://www.linkedin.com/feed")
+        await page.goto("https://www.linkedin.com/feed")
         if not page.url.startswith("https://www.linkedin.com/feed"):
             logger.info("User is not logged in. Please log in manually...")
-            await goto_with_retries("https://www.linkedin.com/login")
+            await page.goto("https://www.linkedin.com/login")
             # Wait for the user to log in...
             await page.wait_for_url("https://www.linkedin.com/feed/**", timeout=120000)
             logger.info("Login detected. Saving storage state...")
@@ -303,7 +291,7 @@ async def process_linkedin_invitations(num_to_process: int, record_eval_cases: b
         logger.info("Navigating to invitation manager...")
 
         # Go to invitation manager
-        await goto_with_retries("https://www.linkedin.com/mynetwork/invitation-manager/")
+        await page.goto("https://www.linkedin.com/mynetwork/invitation-manager/")
         await page.wait_for_load_state("load")
         ignored_newsletter_count = await ignore_newsletter_invitations(page)
 
