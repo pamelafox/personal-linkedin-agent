@@ -119,6 +119,18 @@ cases:
     action: ignore
     reason: The person is a recruiter, and the criteria specify to ignore recruiters.
   metadata: {}
+- name: Priya Nair
+  inputs: 'Name: Priya Nair, Job Title: Technical Recruiter at Microsoft | Hiring AI Engineers, Profile Link: https://www.linkedin.com/in/priya-nair-recruiting/, Connection Info: True.'
+  expected_output:
+    action: ignore
+    reason: Recruiters are always ignored, even with mutual connections or Microsoft employment.
+  metadata: {}
+- name: Dan Whitfield
+  inputs: 'Name: Dan Whitfield, Job Title: Senior Talent Acquisition Partner | Cloud & Software Engineering Hiring, Profile Link: https://www.linkedin.com/in/dan-whitfield-ta/, Connection Info: True.'
+  expected_output:
+    action: ignore
+    reason: Talent acquisition is recruiting, which is always ignored even with mutual connections.
+  metadata: {}
 - name: Anita Sharma
   inputs: 'Name: Anita Sharma, Job Title: Helping senior execs, tech professionals and communications experts protect, grow, and preserve their wealth. We specialize in equity based benefits packages:(RSU, ISO, NSO, ESPP, Def Comp) | Microsoft/Apple/Google, Profile Link: https://www.linkedin.com/in/anita-sharma-finance/, Connection Info: False.'
   expected_output:

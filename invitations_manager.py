@@ -33,10 +33,11 @@ INVITATION_CARD_SELECTORS = [
 
 # Setup the Azure OpenAI client
 load_dotenv()
-token_provider = azure.identity.aio.get_bearer_token_provider(
+token_credential = azure.identity.aio.ChainedTokenCredential(
     azure.identity.aio.AzureDeveloperCliCredential(tenant_id=os.environ["AZURE_TENANT_ID"]),
-    "https://cognitiveservices.azure.com/.default",
+    azure.identity.aio.AzureCliCredential(tenant_id=os.environ["AZURE_TENANT_ID"]),
 )
+token_provider = azure.identity.aio.get_bearer_token_provider(token_credential, "https://cognitiveservices.azure.com/.default")
 client = AsyncOpenAI(
     base_url=os.environ["AZURE_OPENAI_ENDPOINT"] + "/openai/v1",
     api_key=token_provider,
@@ -69,8 +70,8 @@ agent = Agent(
     system_prompt="""Decide whether to accept or ignore LinkedIn invitations based on the profile information provided.
 Always ignore wealth advisors, financial advisors, financial planners, investment advisors, and wealth management professionals. Apply this rule first. It overrides every acceptance criterion, including technical roles, mutual connections, and employment at Microsoft.
 Always ignore profiles that appear to be coaches (for example: coach, coaching, life coach, executive coach, career coach, leadership coach, mindset coach, or sales coach). This exclusion also overrides every acceptance criterion.
+Always ignore recruiters and staffing professionals (for example: recruiter, technical recruiter, talent acquisition, talent partner, sourcer, headhunter, or staffing/placement agency). This exclusion also overrides every acceptance criterion, including technical-sounding titles, mutual connections, and employment at Microsoft.
 Otherwise, accept if the person has a technical role, or is a student studying Computer Science, Data Science, or Machine Learning, or has mutual connections, or works at Microsoft.
-Ignore recruiters.
 If you have any uncertainty at all as to whether the person meets the acceptance criteria, respond with 'undecided'.""",
     output_type=NativeOutput(InvitationDecision),
 )
@@ -105,6 +106,12 @@ async def run_and_log_agent(case_name: str, input_message: str):
     with out_path.open("w", encoding="utf-8") as f:
         yaml.safe_dump(dataset_dict, f, sort_keys=False, allow_unicode=True)
     return decision
+
+
+async def get_decision(input_message: str) -> InvitationDecision:
+    result = await agent.run(input_message)
+    logger.debug("%d input tokens, %d output tokens used for decision", result.usage().input_tokens, result.usage().output_tokens)
+    return result.output
 
 
 async def get_invitation_info(card) -> Invitation | None:
@@ -162,7 +169,7 @@ async def get_invitation_info(card) -> Invitation | None:
 
     job_title = "Unknown"
     for line in card_lines[name_index + 1 :]:
-        if line in {"Accept", "Ignore"} or line.startswith("Reply to ") or "mutual connection" in line.lower():
+        if line in {"Accept", "Ignore"} or line.startswith("Reply to ") or "mutual connection" in line.lower() or line.endswith("wants to connect"):
             continue
         if line:
             job_title = line
@@ -333,13 +340,7 @@ async def process_linkedin_invitations(num_to_process: int, record_eval_cases: b
                 if record_eval_cases:
                     decision = await run_and_log_agent(invitation.name, decision_message)
                 else:
-                    agent_result = await agent.run(decision_message)
-                    decision = agent_result.output
-                    logger.debug(
-                        "%d input tokens, %d output tokens used for decision",
-                        agent_result.usage().input_tokens,
-                        agent_result.usage().output_tokens,
-                    )
+                    decision = await get_decision(decision_message)
                 decision = await execute_action(page, card, decision)
 
                 # If agent is undecided, fetch more information from profile
@@ -350,13 +351,7 @@ async def process_linkedin_invitations(num_to_process: int, record_eval_cases: b
                     if record_eval_cases:
                         decision = await run_and_log_agent(invitation.name, detailed_message)
                     else:
-                        detailed_result = await agent.run(detailed_message)
-                        decision = detailed_result.output
-                        logger.debug(
-                            "%d input tokens, %d output tokens used for decision",
-                            detailed_result.usage().input_tokens,
-                            detailed_result.usage().output_tokens,
-                        )
+                        decision = await get_decision(detailed_message)
                     decision = await execute_action(page, card, decision)
                     logger.info(f"Agent's final decision for {invitation.name}: {decision.action} - {getattr(decision, 'reason', '')}")
 
