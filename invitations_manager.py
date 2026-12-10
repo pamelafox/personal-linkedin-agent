@@ -169,7 +169,7 @@ async def get_invitation_info(card) -> Invitation | None:
 
     job_title = "Unknown"
     for line in card_lines[name_index + 1 :]:
-        if line in {"Accept", "Ignore"} or line.startswith("Reply to ") or "mutual connection" in line.lower():
+        if line in {"Accept", "Ignore"} or line.startswith("Reply to ") or "mutual connection" in line.lower() or line.endswith("wants to connect"):
             continue
         if line:
             job_title = line
